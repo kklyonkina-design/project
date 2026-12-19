@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отзывы 2ГИС по дереву кодов</title>
+<style>
+  /* Одна колонка: вывод, фильтр, главные цифры, темы, типы, коды, цитаты, опросы. */
+  :root {
+    color-scheme: light;
+    --plane: #f6f7f9; --surface: #ffffff; --ink: #191c20; --ink-2: #5f6670; --line: #e2e5e9;
+    --pos: #257de0; --neu: #b9bec6; --neg: #ec4647; --hover: #eef1f5;
+    --radius: 8px;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --plane: #0d0f12; --surface: #191b1f; --ink: #eef0f2; --ink-2: #9aa1ab; --line: #2e3238;
+      --pos: #338ced; --neu: #565c66; --neg: #eb6263; --hover: #23272d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--plane); color: var(--ink); font: 15px/1.5 var(--font); }
+  .page { max-width: 1120px; margin: 0 auto; padding: 32px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px));
+          display: flex; flex-direction: column; gap: 28px; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
+  h2 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 650; text-wrap: balance; }
+  h3 { margin: 0; font-size: 15px; font-weight: 650; }
+  p { margin: 0; }
+  .lead { max-width: 70ch; font-size: 17px; }
+  .muted { color: var(--ink-2); font-size: 13px; }
+  .sub { color: var(--ink-2); max-width: 74ch; }
+  header, section { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+
+  .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .field > span { color: var(--ink-2); font-size: 13px; }
+  select, input[type="search"], button.btn {
+    font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 7px 10px; max-width: 100%; }
+  input[type="search"] { width: 260px; }
+  button.btn { cursor: pointer; }
+  button.btn:hover { background: var(--hover); }
+  :focus-visible { outline: 2px solid var(--pos); outline-offset: 2px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .tile-label { color: var(--ink-2); font-size: 13px; }
+  .tile-num { font-size: 34px; line-height: 1.1; font-weight: 650; letter-spacing: -0.01em; white-space: nowrap; }
+  .tile-note { color: var(--ink-2); font-size: 13px; }
+  .tile-note b { color: var(--ink); font-weight: 650; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 0; list-style: none; color: var(--ink-2); font-size: 13px; }
+  .legend li { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; flex: none; display: inline-block; }
+  .sw-pos { background: var(--pos); } .sw-neu { background: var(--neu); } .sw-neg { background: var(--neg); }
+
+  .chart { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .row { display: grid; grid-template-columns: minmax(104px, 30%) minmax(0, 1fr) 4.6em; align-items: center; gap: 10px;
+         min-width: 0; padding: 4px 6px; border-radius: 6px; font: inherit; color: inherit; background: none; border: 0;
+         text-align: left; width: 100%; }
+  button.row { cursor: pointer; }
+  button.row:hover, .row:focus-visible { background: var(--hover); }
+  button.row[aria-pressed="true"] { background: var(--hover); box-shadow: inset 2px 0 0 var(--pos); }
+  .row-label { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+  .track { display: flex; gap: 2px; height: 16px; min-width: 0; }
+  .seg { height: 100%; min-width: 1px; }
+  .seg:last-child { border-radius: 0 4px 4px 0; }
+  .row-val { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+  .two > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .tip { position: absolute; z-index: 5; pointer-events: none; min-width: 200px; max-width: min(300px, 92%);
+         background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+         box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18); padding: 8px 12px; font-size: 13px;
+         display: flex; flex-direction: column; gap: 3px; }
+  .tip[hidden] { display: none; }
+  .tip-title { font-weight: 650; }
+  .tip-line { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
+  .tip-line b { margin-left: auto; padding-left: 14px; color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .empty { color: var(--ink-2); }
+
+  .scroll { overflow-x: auto; min-width: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 650; color: var(--ink-2); padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .quote { min-width: 280px; max-width: 62ch; }
+  .nowrap { white-space: nowrap; }
+  .tone { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .tag { display: inline-block; margin-top: 3px; padding: 0 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--ink-2); white-space: nowrap; }
+  tr.picked td { background: var(--hover); }
+  button.link { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+                text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  button.link:hover { text-decoration-color: var(--ink); }
+  details { color: var(--ink-2); font-size: 13px; max-width: 78ch; }
+  summary { cursor: pointer; color: var(--ink); }
+  details p { margin-top: 8px; }
+  @media print { body { background: #fff; } .filters, button.btn { display: none; } .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Отзывы 2ГИС по дереву кодов</h1>
+    <p class="lead" id="lead"></p>
+    <p class="muted">Опросы 2022–2025 годов. Разметку выполняла языковая модель по правилам, согласованным с заказчиком. Данные на <span id="built"></span>.</p>
+  </header>
+
+  <div class="filters">
+    <label class="field"><span>Опрос</span><select id="f-survey" aria-label="Опрос"></select></label>
+    <button type="button" class="btn" id="reset">Сбросить фильтры</button>
+  </div>
+
+  <section class="tiles" aria-label="Главные цифры">
+    <div class="card tile"><span class="tile-label">Отзывов</span><span class="tile-num" id="k-total">—</span><span class="tile-note" id="k-total-note"></span></div>
+    <div class="card tile"><span class="tile-label">Отзывов с темой</span><span class="tile-num" id="k-themed">—</span><span class="tile-note"><b id="k-themed-n">—</b> получили хотя бы один код</span></div>
+    <div class="card tile"><span class="tile-label">Тематических меток</span><span class="tile-num" id="k-labels">—</span><span class="tile-note">метка — один код у одного отзыва</span></div>
+    <div class="card tile"><span class="tile-label">На ручную проверку</span><span class="tile-num" id="k-check">—</span><span class="tile-note"><b id="k-check-n">—</b> отзывов: код под сомнением или смысл неясен</span></div>
+  </section>
+
+  <section class="card" id="themes">
+    <h2>О чём пишут: темы первого уровня и тон высказываний</h2>
+    <p class="sub">Длина полосы — число меток по теме, цвет — тональность. Наведите на строку, чтобы увидеть разбивку.</p>
+    <ul class="legend" aria-label="Тональность">
+      <li><span class="sw sw-pos"></span>Позитивная</li>
+      <li><span class="sw sw-neu"></span>Нейтральная</li>
+      <li><span class="sw sw-neg"></span>Негативная</li>
+    </ul>
+    <div class="chart" id="c-themes"></div>
+  </section>
+
+  <section class="card" id="types">
+    <h2>Как высказываются: похвала, жалоба, предложение</h2>
+    <p class="sub">Число меток по типу высказывания, с той же раскраской по тональности.</p>
+    <div class="chart" id="c-types"></div>
+  </section>
+
+  <section class="card" id="codes">
+    <h2>Что хвалят и что ругают: коды с наибольшим числом меток</h2>
+    <p class="sub">Нажмите на код, чтобы прочитать цитаты по нему в таблице ниже.</p>
+    <div class="two">
+      <div><h3>Чаще всего хвалят</h3><div class="chart" id="c-praise"></div></div>
+      <div><h3>Чаще всего ругают</h3><div class="chart" id="c-blame"></div></div>
+    </div>
+  </section>
+
+  <section class="card" id="quotes">
+    <h2>Цитаты из отзывов</h2>
+    <div class="filters">
+      <label class="field"><span>Код</span><select id="f-code" aria-label="Код"></select></label>
+      <label class="field"><span>Тональность</span><select id="f-tone" aria-label="Тональность"></select></label>
+      <label class="field"><span>Тип высказывания</span><select id="f-type" aria-label="Тип высказывания"></select></label>
+      <label class="field"><span>Поиск по тексту</span><input type="search" id="f-text" placeholder="например, пробки" aria-label="Поиск по тексту цитаты"></label>
+    </div>
+    <p class="sub" id="q-count" aria-live="polite"></p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Цитата</th><th>Код</th><th>Тональность</th><th>Тип высказывания</th><th>Опрос</th><th>ID отзыва</th></tr></thead>
+        <tbody id="q-body"></tbody>
+      </table>
+    </div>
+    <div><button type="button" class="btn" id="q-more" hidden>Показать ещё</button></div>
+  </section>
+
+  <section class="card" id="surveys">
+    <h2>Опросы: сколько отзывов получили тему и сколько ушло на проверку</h2>
+    <p class="sub">В этой таблице всегда все опросы. Нажмите на название, чтобы отфильтровать по нему весь дашборд.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Опрос</th><th class="num">Отзывов</th><th class="num">С темой</th><th class="num">Меток</th><th class="num">Негативных меток</th><th class="num">На проверку</th></tr></thead>
+        <tbody id="s-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details>
+    <summary>Как читать эти цифры</summary>
+    <p>Метка — один код дерева, присвоенный одному отзыву. У отзыва может быть несколько меток, если в нём несколько тем.</p>
+    <p>Отзыв с темой — отзыв, у которого есть хотя бы одна метка. Остальные — общие («Отличное приложение»), пустые («нет»), нерелевантные («не пользуюсь») и неоднозначные.</p>
+    <p>На ручную проверку уходят отзывы, где код поставлен с сомнением, и отзывы, смысл которых не удалось определить. Чаще всего это маршруты и навигация без указания вида транспорта.</p>
+    <p>Тональность определена для каждой метки отдельно. Предложение без явного недовольства считается нейтральным.</p>
+    <p>Одинаковые тексты в одном опросе размечены одинаково и учтены столько раз, сколько встречаются в базе.</p>
+    <p>Источник — файл «разметка_отзывов_2ГИС.xlsx», листы Reviews и Review_Codes. Дашборд пересобирается скриптом dashboard_html.py.</p>
+  </details>
+</div>
+
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+(function () {
+  'use strict';
+  var D = JSON.parse(document.getElementById('data').textContent);
+  // D.labels: [id, опрос, код, тональность, тип, требует проверки (0/1), цитата]
+  var L_ID = 0, L_S = 1, L_C = 2, L_TONE = 3, L_TYPE = 4, L_CHECK = 5, L_Q = 6;
+  var TONES = ['позитивная', 'нейтральная', 'негативная'];
+  var TONE_VAR = ['var(--pos)', 'var(--neu)', 'var(--neg)'];
+  var TONE_NAME = ['Позитивная', 'Нейтральная', 'Негативная'];
+  var toneIx = D.tones.map(function (t) { return TONES.indexOf(t); });   // индекс в данных -> порядок на графике
+  var codeName = D.codes.map(function (c) { return c[1] ? c[0] + ' / ' + c[1] : c[0]; });
+  var PAGE = 100;
+  var state = {survey: -1, code: -1, tone: -1, type: -1, text: '', shown: PAGE};
+
+  var $ = function (id) { return document.getElementById(id); };
+  var fInt = function (n) { return n.toLocaleString('ru-RU'); };
+  var fPct = function (part, total) { return total ? (Math.round(part / total * 1000) / 10).toLocaleString('ru-RU', {minimumFractionDigits: 1}) + '%' : '—'; };
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  // ---------- расчёты ----------
+  function inSurvey(l) { return state.survey < 0 || l[L_S] === state.survey; }
+  function reviewStats(survey) {
+    var s = {total: 0, themed: 0, check: 0};
+    D.reviews.forEach(function (r) {
+      if (survey >= 0 && r[0] !== survey) return;
+      s.total += r[2];
+      if (r[1] === 'Размечено' || r[1] === 'Требует проверки') s.themed += r[2];
+      if (r[1] === 'Требует проверки' || r[1] === 'Неоднозначный') s.check += r[2];
+    });
+    return s;
+  }
+  function group(labels, keyOf, nameOf) {       // -> [{name, key, tones: [поз, нейтр, нег], total}]
+    var m = new Map();
+    labels.forEach(function (l) {
+      var k = keyOf(l), g = m.get(k);
+      if (!g) { g = {key: k, name: nameOf(k), tones: [0, 0, 0], total: 0}; m.set(k, g); }
+      g.tones[toneIx[l[L_TONE]]] += 1;
+      g.total += 1;
+    });
+    return Array.from(m.values()).sort(function (a, b) { return b.total - a.total; });
+  }
+
+  // ---------- графики ----------
+  function tooltip(box) {
+    var tip = el('div', 'tip');
+    tip.hidden = true;
+    box.append(tip);
+    return {
+      show: function (event, row, g) {
+        tip.replaceChildren(el('div', 'tip-title', g.name));
+        g.tones.forEach(function (n, i) {
+          var line = el('div', 'tip-line'), sw = el('span', 'sw');
+          sw.style.background = TONE_VAR[i];
+          line.append(sw, el('span', '', TONE_NAME[i]), el('b', '', fInt(n) + ' · ' + fPct(n, g.total)));
+          tip.append(line);
+        });
+        var total = el('div', 'tip-line');
+        total.append(el('span', '', 'Всего меток'), el('b', '', fInt(g.total)));
+        tip.append(total);
+        tip.hidden = false;
+        var b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
+        var x = event && event.clientX ? event.clientX - b.left + 14 : r.left - b.left + 24;
+        tip.style.left = Math.max(0, Math.min(x, b.width - tip.offsetWidth - 4)) + 'px';
+        tip.style.top = (r.bottom - b.top + 4) + 'px';
+      },
+      hide: function () { tip.hidden = true; }
+    };
+  }
+
+  // opt: {segments: [индексы тональности], value: функция числа справа, onPick, picked}
+  function bars(box, groups, opt) {
+    box.replaceChildren();
+    if (!groups.length) { box.append(el('p', 'empty', 'Для выбранного опроса меток нет.')); return; }
+    var tip = tooltip(box);
+    var size = function (g) { return opt.segments.reduce(function (s, i) { return s + g.tones[i]; }, 0); };
+    var max = Math.max.apply(null, groups.map(size)) || 1;
+    groups.forEach(function (g) {
+      var row = el(opt.onPick ? 'button' : 'div', 'row');
+      if (opt.onPick) {
+        row.type = 'button';
+        row.setAttribute('aria-pressed', String(opt.picked === g.key));
+        row.addEventListener('click', function () { opt.onPick(g.key); });
+      } else {
+        row.tabIndex = 0;
+      }
+      var track = el('div', 'track');
+      opt.segments.forEach(function (i) {
+        if (!g.tones[i]) return;
+        var seg = el('span', 'seg');
+        seg.style.width = g.tones[i] / max * 100 + '%';
+        seg.style.background = TONE_VAR[i];
+        track.append(seg);
+      });
+      row.append(el('span', 'row-label', g.name), track, el('span', 'row-val', fInt(size(g))));
+      var show = function (e) { tip.show(e, row, g); };
+      row.addEventListener('pointermove', show);
+      row.addEventListener('focus', show);
+      row.addEventListener('pointerleave', tip.hide);
+      row.addEventListener('blur', tip.hide);
+      box.append(row);
+    });
+  }
+
+  function pickCode(code) {
+    state.code = state.code === code ? -1 : code;
+    state.shown = PAGE;
+    render();
+    var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('quotes').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'});
+  }
+
+  // ---------- отрисовка ----------
+  function fillSelect(sel, options, value) {     // options: [[значение, подпись]]
+    sel.replaceChildren.apply(sel, options.map(function (o) { return new Option(o[1], o[0]); }));
+    sel.value = String(value);
+  }
+
+  function render() {
+    var labels = D.labels.filter(inSurvey);
+    var rs = reviewStats(state.survey);
+
+    // вывод и главные цифры
+    var themes = group(labels, function (l) { return D.codes[l[L_C]][0]; }, function (k) { return k; });
+    var top = themes[0];
+    var topNeg = themes.slice().sort(function (a, b) { return b.tones[2] - a.tones[2]; })[0];
+    $('lead').textContent = top
+      ? 'Из ' + fInt(rs.total) + ' отзывов тему удалось определить у ' + fPct(rs.themed, rs.total) + '. Чаще всего пишут про тему «' + top.name +
+        '» (' + fInt(top.total) + ' меток), а больше всего негативных оценок собирает «' + topNeg.name + '» (' + fInt(topNeg.tones[2]) + ').'
+      : 'В выбранном опросе ' + fInt(rs.total) + ' отзывов, тематических меток нет.';
+    $('k-total').textContent = fInt(rs.total);
+    $('k-total-note').textContent = state.survey < 0 ? 'во всех опросах' : 'в опросе «' + D.surveys[state.survey] + '»';
+    $('k-themed').textContent = fPct(rs.themed, rs.total);
+    $('k-themed-n').textContent = fInt(rs.themed);
+    $('k-labels').textContent = fInt(labels.length);
+    $('k-check').textContent = fPct(rs.check, rs.total);
+    $('k-check-n').textContent = fInt(rs.check);
+
+    // графики
+    bars($('c-themes'), themes, {segments: [0, 1, 2]});
+    bars($('c-types'), group(labels, function (l) { return l[L_TYPE]; }, function (k) { return D.types[k].charAt(0).toUpperCase() + D.types[k].slice(1); }), {segments: [0, 1, 2]});
+    var codes = group(labels, function (l) { return l[L_C]; }, function (k) { return codeName[k]; });
+    var topBy = function (i) { return codes.filter(function (g) { return g.tones[i] > 0; }).sort(function (a, b) { return b.tones[i] - a.tones[i]; }).slice(0, 10); };
+    bars($('c-praise'), topBy(0), {segments: [0], onPick: pickCode, picked: state.code});
+    bars($('c-blame'), topBy(2), {segments: [2], onPick: pickCode, picked: state.code});
+
+    // фильтры
+    fillSelect($('f-survey'), [[-1, 'Все опросы']].concat(surveyOrder.map(function (i) { return [i, D.surveys[i]]; })), state.survey);
+    var codeOpts = codes.map(function (g) { return [g.key, g.name]; }).sort(function (a, b) { return a[1].localeCompare(b[1], 'ru'); });
+    if (state.code >= 0 && !codeOpts.some(function (o) { return o[0] === state.code; })) codeOpts.unshift([state.code, codeName[state.code]]);
+    fillSelect($('f-code'), [[-1, 'Все коды']].concat(codeOpts), state.code);
+    fillSelect($('f-tone'), [[-1, 'Любая']].concat(TONES.map(function (t, i) { return [D.tones.indexOf(t), TONE_NAME[i]]; })), state.tone);
+    fillSelect($('f-type'), [[-1, 'Любой']].concat(D.types.map(function (t, i) { return [i, t.charAt(0).toUpperCase() + t.slice(1)]; })), state.type);
+
+    renderQuotes(labels);
+    renderSurveys();
+  }
+
+  function renderQuotes(labels) {
+    var needle = state.text.trim().toLowerCase();
+    var rows = labels.filter(function (l) {
+      return (state.code < 0 || l[L_C] === state.code) && (state.tone < 0 || l[L_TONE] === state.tone) &&
+             (state.type < 0 || l[L_TYPE] === state.type) && (!needle || l[L_Q].toLowerCase().indexOf(needle) >= 0);
+    }).sort(function (a, b) { return b[L_Q].length - a[L_Q].length; });
+    var shown = rows.slice(0, state.shown);
+    $('q-count').textContent = rows.length
+      ? 'Под фильтры подходит меток: ' + fInt(rows.length) + '. Показано ' + fInt(shown.length) + ', сначала самые подробные цитаты.'
+      : 'Под эти фильтры ничего не подходит.';
+    $('q-more').hidden = shown.length >= rows.length;
+    $('q-body').replaceChildren.apply($('q-body'), shown.map(function (l) {
+      var tr = el('tr');
+      var tone = el('span', 'tone'), sw = el('span', 'sw');
+      sw.style.background = TONE_VAR[toneIx[l[L_TONE]]];
+      tone.append(sw, el('span', '', D.tones[l[L_TONE]]));
+      var toneCell = el('td');
+      toneCell.append(tone);
+      var codeCell = el('td', '', codeName[l[L_C]]);
+      if (l[L_CHECK]) codeCell.append(el('br'), el('span', 'tag', 'требует проверки'));
+      tr.append(el('td', 'quote', l[L_Q]), codeCell, toneCell, el('td', 'nowrap', D.types[l[L_TYPE]]),
+                el('td', '', D.surveys[l[L_S]]), el('td', 'nowrap', l[L_ID]));
+      return tr;
+    }));
+  }
+
+  function renderSurveys() {
+    $('s-body').replaceChildren.apply($('s-body'), surveyOrder.map(function (i) {
+      var rs = reviewStats(i), all = 0, neg = 0;
+      D.labels.forEach(function (l) { if (l[L_S] === i) { all += 1; if (toneIx[l[L_TONE]] === 2) neg += 1; } });
+      var tr = el('tr', i === state.survey ? 'picked' : '');
+      var name = el('button', 'link', D.surveys[i]);
+      name.type = 'button';
+      name.addEventListener('click', function () { state.survey = state.survey === i ? -1 : i; state.shown = PAGE; render(); });
+      var first = el('td');
+      first.append(name);
+      tr.append(first, el('td', 'num', fInt(rs.total)), el('td', 'num', fPct(rs.themed, rs.total)), el('td', 'num', fInt(all)),
+                el('td', 'num', fPct(neg, all)), el('td', 'num', fPct(rs.check, rs.total)));
+      return tr;
+    }));
+  }
+
+  // опросы по убыванию числа отзывов
+  var surveyOrder = D.surveys.map(function (_, i) { return i; }).sort(function (a, b) { return reviewStats(b).total - reviewStats(a).total; });
+
+  // ---------- события ----------
+  function bind(id, key, event) {
+    $(id).addEventListener(event || 'change', function (e) {
+      state[key] = key === 'text' ? e.target.value : Number(e.target.value);
+      state.shown = PAGE;
+      if (key === 'text') renderQuotes(D.labels.filter(inSurvey)); else render();
+    });
+  }
+  bind('f-survey', 'survey'); bind('f-code', 'code'); bind('f-tone', 'tone'); bind('f-type', 'type'); bind('f-text', 'text', 'input');
+  $('reset').addEventListener('click', function () {
+    state = {survey: -1, code: -1, tone: -1, type: -1, text: '', shown: PAGE};
+    $('f-text').value = '';
+    render();
+  });
+  $('q-more').addEventListener('click', function () { state.shown += PAGE; renderQuotes(D.labels.filter(inSurvey)); });
+
+  $('built').textContent = D.built;
+  render();
+})();
+</script>
+</body>
+</html>
